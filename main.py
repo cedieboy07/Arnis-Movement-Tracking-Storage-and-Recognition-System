@@ -8,8 +8,8 @@ from src.matcher import PoseMatcher
 from src.library import MoveLibrary
 from src.hud import MartialArtsHUD
 
-PASS_THRESHOLD = 80.0   # 80% match required to advance to the next stance
-HOLD_REQUIRED = 0.6     # Must hold >= 80% for 0.6 seconds so accidental swings don't trigger
+PASS_THRESHOLD = 95.0   # 95% match required to advance to the next stance
+HOLD_REQUIRED = 0.6     # Must hold >= 95% for 0.6 seconds so accidental swings don't trigger
 
 
 def main():
@@ -286,16 +286,20 @@ def main():
             if detected_name:
                 library.log_detected_move(detected_name, score)
 
-            # Handle 80% Auto-Advance Progression for SEQUENCE & PHONE drills
+            # Handle Auto-Advance Progression for SEQUENCE & PHONE drills
             hold_progress = 0.0
             if target_stance is not None:
-                if score >= PASS_THRESHOLD:
+                # Require a brief 0.5s transition window after passing a stance
+                if now < banner_until and banner_msg.startswith("Matched:"):
+                    hold_start = None
+                elif score >= PASS_THRESHOLD:
                     if hold_start is None:
                         hold_start = now
                     elapsed = now - hold_start
                     hold_progress = min(1.0, elapsed / HOLD_REQUIRED)
                     if elapsed >= HOLD_REQUIRED:
                         hold_start = None
+                        passed_name = target_stance
                         seq_idx += 1
                         if seq_idx >= len(sequence_list):
                             label = "PHONE SEQUENCE COMPLETE!" if train_submode == "PHONE" else "SEQUENCE COMPLETE!"
@@ -304,6 +308,10 @@ def main():
                             train_submode = "FREE"
                             active_ghost = None
                             last_target = None
+                        else:
+                            # Brief 0.6s pause + visual confirmation before grading the next move
+                            banner_msg = f"Matched: {passed_name} -> Next!"
+                            banner_until = now + 0.6
                 else:
                     hold_start = None
 
